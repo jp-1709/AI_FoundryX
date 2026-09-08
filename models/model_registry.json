@@ -1,0 +1,65 @@
+[
+  {
+    "path": "/home/erpadmin/Dev-Bench/ai_optimizer/models/model_Global_(All_Grades)_total_power_consumed_XGBoost.joblib",
+    "subset": "Global (All Grades)",
+    "target": "total_power_consumed",
+    "model": "XGBoost",
+    "cv_rmse": 34.2984
+  },
+  {
+    "path": "/home/erpadmin/Dev-Bench/ai_optimizer/models/model_Global_(All_Grades)_heat_duration_min_LightGBM.joblib",
+    "subset": "Global (All Grades)",
+    "target": "heat_duration_min",
+    "model": "LightGBM",
+    "cv_rmse": 8.4974
+  },
+  {
+    "path": "/home/erpadmin/Dev-Bench/ai_optimizer/models/model_Global_(All_Grades)_yield_pct_XGBoost.joblib",
+    "subset": "Global (All Grades)",
+    "target": "yield_pct",
+    "model": "XGBoost",
+    "cv_rmse": 5.7767
+  },
+  {
+    "path": "/home/erpadmin/Dev-Bench/ai_optimizer/models/model_Grade_FG-260_total_power_consumed_XGBoost.joblib",
+    "subset": "Grade_FG-260",
+    "target": "total_power_consumed",
+    "model": "XGBoost",
+    "cv_rmse": 36.0543
+  },
+  {
+    "path": "/home/erpadmin/Dev-Bench/ai_optimizer/models/model_Grade_FG-260_heat_duration_min_XGBoost.joblib",
+    "subset": "Grade_FG-260",
+    "target": "heat_duration_min",
+    "model": "XGBoost",
+    "cv_rmse": 8.9134
+  },
+  {
+    "path": "/home/erpadmin/Dev-Bench/ai_optimizer/models/model_Grade_FG-260_yield_pct_XGBoost.joblib",
+    "subset": "Grade_FG-260",
+    "target": "yield_pct",
+    "model": "XGBoost",
+    "cv_rmse": 5.7122
+  },
+  {
+    "path": "/home/erpadmin/Dev-Bench/ai_optimizer/models/model_Grade_FG-200_total_power_consumed_LightGBM.joblib",
+    "subset": "Grade_FG-200",
+    "target": "total_power_consumed",
+    "model": "LightGBM",
+    "cv_rmse": 35.0817
+  },
+  {
+    "path": "/home/erpadmin/Dev-Bench/ai_optimizer/models/model_Grade_FG-200_heat_duration_min_RandomForest.joblib",
+    "subset": "Grade_FG-200",
+    "target": "heat_duration_min",
+    "model": "RandomForest",
+    "cv_rmse": 8.3005
+  },
+  {
+    "path": "/home/erpadmin/Dev-Bench/ai_optimizer/models/model_Grade_FG-200_yield_pct_XGBoost.joblib",
+    "subset": "Grade_FG-200",
+    "target": "yield_pct",
+    "model": "XGBoost",
+    "cv_rmse": 5.8263
+  }
+]

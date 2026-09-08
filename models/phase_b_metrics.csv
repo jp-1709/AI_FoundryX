@@ -1,0 +1,37 @@
+subset,target,model,n_samples,is_best,label,rmse,mae,r2,mape_pct,n
+Global (All Grades),total_power_consumed,LightGBM,5619,False,Global (All Grades) | LightGBM (5-fold CV),34.6068,23.9537,0.308,8.0453,5619
+Global (All Grades),total_power_consumed,XGBoost,5619,True,Global (All Grades) | XGBoost (5-fold CV),34.2984,23.6647,0.3203,7.9452,5619
+Global (All Grades),total_power_consumed,RandomForest,5619,False,Global (All Grades) | RandomForest (5-fold CV),35.5353,24.1673,0.2704,8.1313,5619
+Global (All Grades),total_power_consumed,Ridge,5619,False,Global (All Grades) | Ridge (5-fold CV),36.5713,25.0618,0.2273,8.4219,5619
+Global (All Grades),heat_duration_min,LightGBM,5619,True,Global (All Grades) | LightGBM (5-fold CV),8.4974,5.7527,0.1762,12.7406,5619
+Global (All Grades),heat_duration_min,XGBoost,5619,False,Global (All Grades) | XGBoost (5-fold CV),8.4984,5.7271,0.176,12.7411,5619
+Global (All Grades),heat_duration_min,RandomForest,5619,False,Global (All Grades) | RandomForest (5-fold CV),8.6087,5.7374,0.1545,12.7069,5619
+Global (All Grades),heat_duration_min,Ridge,5619,False,Global (All Grades) | Ridge (5-fold CV),8.8644,5.9048,0.1035,13.0744,5619
+Global (All Grades),yield_pct,LightGBM,5619,False,Global (All Grades) | LightGBM (5-fold CV),5.8178,4.3413,0.306,5.7979,5619
+Global (All Grades),yield_pct,XGBoost,5619,True,Global (All Grades) | XGBoost (5-fold CV),5.7767,4.3055,0.3158,5.7494,5619
+Global (All Grades),yield_pct,RandomForest,5619,False,Global (All Grades) | RandomForest (5-fold CV),5.9243,4.497,0.2804,6.0071,5619
+Global (All Grades),yield_pct,Ridge,5619,False,Global (All Grades) | Ridge (5-fold CV),6.5566,5.0986,0.1185,6.8106,5619
+Grade_FG-260,total_power_consumed,LightGBM,3001,False,Grade_FG-260 | LightGBM (5-fold CV),36.1456,24.9781,0.2581,8.5164,3001
+Grade_FG-260,total_power_consumed,XGBoost,3001,True,Grade_FG-260 | XGBoost (5-fold CV),36.0543,24.7486,0.2619,8.4365,3001
+Grade_FG-260,total_power_consumed,RandomForest,3001,False,Grade_FG-260 | RandomForest (5-fold CV),36.4569,24.791,0.2453,8.4283,3001
+Grade_FG-260,total_power_consumed,Ridge,3001,False,Grade_FG-260 | Ridge (5-fold CV),49.6581,26.22,-0.4003,8.8866,3001
+Grade_FG-260,heat_duration_min,LightGBM,3001,False,Grade_FG-260 | LightGBM (5-fold CV),8.942,6.1384,0.1347,14.0266,3001
+Grade_FG-260,heat_duration_min,XGBoost,3001,True,Grade_FG-260 | XGBoost (5-fold CV),8.9134,6.0558,0.1402,13.8614,3001
+Grade_FG-260,heat_duration_min,RandomForest,3001,False,Grade_FG-260 | RandomForest (5-fold CV),8.9401,5.9363,0.1351,13.5633,3001
+Grade_FG-260,heat_duration_min,Ridge,3001,False,Grade_FG-260 | Ridge (5-fold CV),10.5283,6.1929,-0.1995,14.141,3001
+Grade_FG-260,yield_pct,LightGBM,3001,False,Grade_FG-260 | LightGBM (5-fold CV),5.7935,4.2038,0.3144,5.5882,3001
+Grade_FG-260,yield_pct,XGBoost,3001,True,Grade_FG-260 | XGBoost (5-fold CV),5.7122,4.117,0.3335,5.475,3001
+Grade_FG-260,yield_pct,RandomForest,3001,False,Grade_FG-260 | RandomForest (5-fold CV),5.86,4.3336,0.2985,5.7732,3001
+Grade_FG-260,yield_pct,Ridge,3001,False,Grade_FG-260 | Ridge (5-fold CV),7.5099,5.3376,-0.1521,7.0972,3001
+Grade_FG-200,total_power_consumed,LightGBM,2507,True,Grade_FG-200 | LightGBM (5-fold CV),35.0817,24.3746,0.2575,8.1405,2507
+Grade_FG-200,total_power_consumed,XGBoost,2507,False,Grade_FG-200 | XGBoost (5-fold CV),35.2534,24.1554,0.2502,8.0681,2507
+Grade_FG-200,total_power_consumed,RandomForest,2507,False,Grade_FG-200 | RandomForest (5-fold CV),35.2453,23.7192,0.2506,7.9142,2507
+Grade_FG-200,total_power_consumed,Ridge,2507,False,Grade_FG-200 | Ridge (5-fold CV),37.0495,24.7223,0.1719,8.2389,2507
+Grade_FG-200,heat_duration_min,LightGBM,2507,False,Grade_FG-200 | LightGBM (5-fold CV),8.5123,5.8371,0.0663,12.5708,2507
+Grade_FG-200,heat_duration_min,XGBoost,2507,False,Grade_FG-200 | XGBoost (5-fold CV),8.4284,5.7257,0.0846,12.3324,2507
+Grade_FG-200,heat_duration_min,RandomForest,2507,True,Grade_FG-200 | RandomForest (5-fold CV),8.3005,5.5519,0.1122,11.9165,2507
+Grade_FG-200,heat_duration_min,Ridge,2507,False,Grade_FG-200 | Ridge (5-fold CV),9.0342,5.6848,-0.0517,12.1828,2507
+Grade_FG-200,yield_pct,LightGBM,2507,False,Grade_FG-200 | LightGBM (5-fold CV),5.8608,4.447,0.1877,5.9379,2507
+Grade_FG-200,yield_pct,XGBoost,2507,True,Grade_FG-200 | XGBoost (5-fold CV),5.8263,4.4132,0.1973,5.8918,2507
+Grade_FG-200,yield_pct,RandomForest,2507,False,Grade_FG-200 | RandomForest (5-fold CV),5.8517,4.5216,0.1903,6.0458,2507
+Grade_FG-200,yield_pct,Ridge,2507,False,Grade_FG-200 | Ridge (5-fold CV),6.5233,5.0717,-0.0063,6.7655,2507
