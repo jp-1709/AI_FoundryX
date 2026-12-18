@@ -46,6 +46,8 @@ from sklearn.preprocessing import LabelEncoder, StandardScaler
 import lightgbm as lgb
 import xgboost as xgb
 
+from config import Config
+
 warnings.filterwarnings("ignore")
 
 # ---------------------------------------------------------------------------
@@ -59,10 +61,9 @@ log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
-BASE_DIR    = Path(__file__).parent
-OUTPUT_DIR  = BASE_DIR / "output"
-MODELS_DIR  = BASE_DIR / "models"
-PARQUET_IN  = sorted(OUTPUT_DIR.glob("steel_foundry_dataset_*.parquet"))[-1]
+BASE_DIR    = Config.BASE_DIR
+OUTPUT_DIR  = Config.OUTPUT_DIR
+MODELS_DIR  = Config.MODELS_DIR
 
 MODELS_DIR.mkdir(exist_ok=True)
 (MODELS_DIR / "plots").mkdir(exist_ok=True)
@@ -451,6 +452,7 @@ def run_training(
     plot_dir: Path,
     all_results: list[dict],
     saved_models: list[dict],
+    skipped: list[dict],
 ) -> None:
     """
     Full training run for one (subset, target) combination.
@@ -462,8 +464,11 @@ def run_training(
     log.info("=" * 65)
 
     X, y = build_feature_matrix(df, target=target, extra_drop=leakage_cols)
-    if len(y) < 30:
-        log.warning("  Too few samples (%d) for %s — skipping.", len(y), subset_name)
+    if len(y) < Config.MIN_ROWS_PER_SUBSET_TARGET:
+        log.warning("  Too few samples (%d, need >= %d) for %s/%s — skipping.",
+                    len(y), Config.MIN_ROWS_PER_SUBSET_TARGET, subset_name, target)
+        skipped.append({"subset": subset_name, "target": target, "n_rows": len(y),
+                         "reason": f"only {len(y)} rows, need >= {Config.MIN_ROWS_PER_SUBSET_TARGET}"})
         return
 
     models = get_models(len(y))
@@ -527,7 +532,10 @@ def run_training(
     model_path = MODELS_DIR / f"model_{safe}.joblib"
     joblib.dump(artefact, model_path)
     log.info("  Model saved → %s", model_path)
-    saved_models.append({"path": str(model_path), "subset": subset_name,
+    # Store a bare filename, not an absolute path — keeps model_registry.json
+    # portable if the repo is copied to a different machine/directory
+    # (resolved back via Config.resolve_model_path() at load time).
+    saved_models.append({"path": model_path.name, "subset": subset_name,
                           "target": target, "model": best_name, "cv_rmse": best_rmse})
 
 
@@ -595,6 +603,8 @@ def plot_correlation_heatmap(df: pd.DataFrame, target: str, plot_dir: Path,
 
 def plot_model_comparison(results_df: pd.DataFrame, plot_dir: Path) -> None:
     """Bar chart comparing models across targets and subsets."""
+    if "is_best" not in results_df.columns:
+        return
     best = results_df[results_df["is_best"] == True].copy()
     if best.empty:
         return
@@ -619,6 +629,9 @@ def plot_model_comparison(results_df: pd.DataFrame, plot_dir: Path) -> None:
 # ---------------------------------------------------------------------------
 
 def main() -> None:
+    Config.validate()
+    PARQUET_IN = Config.latest_parquet()
+
     log.info("=" * 65)
     log.info("PHASE B: MODEL TRAINING")
     log.info("Dataset: %s", PARQUET_IN)
@@ -649,10 +662,10 @@ def main() -> None:
         enc_val = list(grade_enc.classes_).index(grade_str)
         return df["grade"] == enc_val
 
-    # Subsets: global + per-grade for grades with ≥100 samples
+    # Subsets: global + per-grade for grades with enough samples
     grade_counts = pd.read_parquet(PARQUET_IN)["grade"].value_counts()
-    large_grades = grade_counts[grade_counts >= 100].index.tolist()
-    log.info("Large-sample grades (≥100): %s", large_grades)
+    large_grades = grade_counts[grade_counts >= Config.MIN_ROWS_PER_GRADE_MODEL].index.tolist()
+    log.info("Large-sample grades (>= %d rows): %s", Config.MIN_ROWS_PER_GRADE_MODEL, large_grades)
 
     subsets = {"Global (All Grades)": df}
     for g in large_grades:
@@ -670,6 +683,7 @@ def main() -> None:
     # ── Train all combinations ──────────────────────────────────────────────
     all_results: list[dict] = []
     saved_models: list[dict] = []
+    skipped: list[dict] = []
 
     for subset_name, subset_df in subsets.items():
         for target, leakage in target_configs:
@@ -682,7 +696,28 @@ def main() -> None:
                 plot_dir=plot_dir,
                 all_results=all_results,
                 saved_models=saved_models,
+                skipped=skipped,
             )
+
+    if skipped:
+        log.warning("")
+        log.warning("=" * 65)
+        log.warning("%d (subset, target) combination(s) SKIPPED — not silent, see below:", len(skipped))
+        for s in skipped:
+            log.warning("  %-20s target=%-22s %s", s["subset"], s["target"], s["reason"])
+        log.warning("=" * 65)
+
+    if not saved_models:
+        log.error("")
+        log.error("=" * 65)
+        log.error(
+            "No models could be trained — every (subset, target) combination had fewer "
+            "than the required row count. phase_c_optimizer.py will fall back entirely to "
+            "the statistical/shrinkage bounds estimator (no ML-based energy/duration/yield "
+            "predictions available yet). Run data_extractor.py again after more heats have "
+            "been logged in ERPNext, then re-run this script."
+        )
+        log.error("=" * 65)
 
     # ── Results summary ─────────────────────────────────────────────────────
     results_df = pd.DataFrame(all_results)
@@ -703,10 +738,13 @@ def main() -> None:
     log.info("=" * 65)
     log.info("PHASE B COMPLETE — BEST MODELS SUMMARY")
     log.info("=" * 65)
-    best = results_df[results_df["is_best"] == True].sort_values(
-        ["target", "subset"]
-    )[["subset", "target", "model", "n_samples", "rmse", "mae", "r2", "mape_pct"]]
-    log.info("\n%s", best.to_string(index=False))
+    if "is_best" in results_df.columns:
+        best = results_df[results_df["is_best"] == True].sort_values(
+            ["target", "subset"]
+        )[["subset", "target", "model", "n_samples", "rmse", "mae", "r2", "mape_pct"]]
+        log.info("\n%s", best.to_string(index=False))
+    else:
+        log.info("(no models trained this run)")
     log.info("")
     log.info("Artefacts in: %s", MODELS_DIR)
 

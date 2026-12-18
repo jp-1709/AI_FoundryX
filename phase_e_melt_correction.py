@@ -38,55 +38,26 @@ from __future__ import annotations
 
 import json
 import logging
-import os
-from pathlib import Path
 
 import numpy as np
 import requests
-from dotenv import load_dotenv
 from scipy.optimize import minimize
 
+from config import Config, KNOWN_COMPOSITION_ITEMS, ELEMENT_MAP
 from phase_c_optimizer import fetch_item_costs, fetch_stock, fetch_grade_materials
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(levelname)-8s  %(message)s",
                      datefmt="%Y-%m-%d %H:%M:%S")
 log = logging.getLogger(__name__)
 
-BASE_DIR = Path(__file__).parent
-load_dotenv(dotenv_path=BASE_DIR / ".env")
-URL = os.getenv("FRAPPE_URL")
-KEY = os.getenv("FRAPPE_API_KEY")
-SEC = os.getenv("FRAPPE_API_SECRET")
-HEADERS = {"Authorization": f"token {KEY}:{SEC}", "Content-Type": "application/json"}
+BASE_DIR = Config.BASE_DIR
+URL = Config.FRAPPE_URL
+HEADERS = {**Config.HEADERS, "Content-Type": "application/json"}
 
-# The 11 items backfilled with standard-spec composition this session
-# (see data_extractor.py's fetch_item_chemical_compositions / the
-# STANDARD_COMPOSITIONS dict used to populate custom_*_pct fields).
-KNOWN_COMPOSITION_ITEMS = [
-    "RW-2425-0002", "MLT-2425-0012", "MLT-2425-0013", "MLT-2425-0018", "MLT-2425-0007",
-    "MLT-2425-0001", "RW-2425-0003", "MLT-2425-0016", "ALS-2526-0031", "ALS-2425-0016",
-    "CUNS-2425-0754",
-]
-# Must match exactly the 11 custom_*_pct fields actually created this session
-# (data_extractor.py's STANDARD_COMPOSITIONS backfill) — "Cu%" (copper) has no
-# corresponding custom field and is deliberately left out here, not a typo.
-ELEMENT_MAP = {"C%": "carbon", "Si%": "silicon", "Mn%": "manganese", "P%": "phosphorus",
-               "S%": "sulfur", "Cr%": "chromium", "Ni%": "nickel", "Mg%": "magnesium",
-               "Ba%": "barium", "Ca%": "calcium", "Al%": "aluminium"}
-
-
-def fetch_item_composition(item_codes: list[str]) -> dict[str, dict[str, float]]:
-    r = requests.get(f"{URL}/api/resource/Item", headers=HEADERS,
-                      params={"filters": json.dumps([["name", "in", item_codes]]),
-                              "fields": json.dumps(["name"] + [f"custom_{e}_pct" for e in ELEMENT_MAP.values()]
-                                                    + ["custom_chemistry_data_source"]),
-                              "limit_page_length": 100}, timeout=20)
-    out = {}
-    for d in r.json().get("data", []):
-        if d.get("custom_chemistry_data_source") not in ("Standard Spec", "Lab Certified"):
-            continue
-        out[d["name"]] = {e: d.get(f"custom_{e}_pct") or 0.0 for e in ELEMENT_MAP.values()}
-    return out
+# KNOWN_COMPOSITION_ITEMS / ELEMENT_MAP now live in config.py, shared with
+# phase_c_optimizer.py's CEQ-informed bounds. fetch_item_composition() is
+# also shared — see Config.fetch_item_composition().
+fetch_item_composition = Config.fetch_item_composition
 
 
 def recommend_correction(melting_name: str) -> dict:
@@ -318,6 +289,7 @@ def write_back(melting_name: str, result: dict):
 
 if __name__ == "__main__":
     import argparse
+    Config.validate()
     ap = argparse.ArgumentParser()
     ap.add_argument("--melting", required=True)
     args = ap.parse_args()

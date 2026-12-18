@@ -21,43 +21,69 @@ NOT built in this pass (flagged, not silently done):
     pass. create_recommendation() below is the manual/scripted equivalent —
     run it whenever planning the next heat for a grade.
 
-Honesty carried over from Phase B/C: predicted_energy_kwh /
-predicted_melt_time_min / predicted_yield_pct are written to the
-doctype's low-confidence Predictions section (R²=0.11-0.34, and the
-residualized-model analysis found charge-mix has ~no measurable effect
-independent of shift/temperature/temporal confounders). The cost fields are
-the trustworthy part, grounded in Bin.valuation_rate.
+Confidence reporting: predicted_confidence_note is now computed live from
+models/phase_b_metrics.csv for the SPECIFIC grade/target combination actually
+used (build_confidence_note() below), instead of a single static hand-typed
+R² string applying to every grade regardless of what was actually trained —
+plus a sentence naming which charge-mix bounds tier(s) fired (percentile /
+shrinkage / ceq / category_prior; see phase_c_optimizer.py). The cost fields
+remain the trustworthy part, grounded in Bin.valuation_rate.
 """
 
 from __future__ import annotations
 
 import json
 import logging
-import os
 from datetime import date
 
+import pandas as pd
 import requests
-from dotenv import load_dotenv
-from pathlib import Path
 
+from config import Config
 from phase_c_optimizer import solve as solve_lp
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(levelname)-8s  %(message)s",
                      datefmt="%Y-%m-%d %H:%M:%S")
 log = logging.getLogger(__name__)
 
-BASE_DIR = Path(__file__).parent
-load_dotenv(dotenv_path=BASE_DIR / ".env")
-URL = os.getenv("FRAPPE_URL")
-KEY = os.getenv("FRAPPE_API_KEY")
-SEC = os.getenv("FRAPPE_API_SECRET")
-HEADERS = {"Authorization": f"token {KEY}:{SEC}", "Content-Type": "application/json"}
+BASE_DIR = Config.BASE_DIR
+URL = Config.FRAPPE_URL
+HEADERS = {**Config.HEADERS, "Content-Type": "application/json"}
 
-LOW_CONFIDENCE_NOTE = (
-    "Phase B R²=0.11-0.34; residualized-model analysis (see phase_c_residual_model.py) "
-    "found charge-mix contributes ~0 measurable effect on energy/duration/yield beyond "
-    "shift/temperature/temporal confounders. Treat as a weak reference number, not a forecast."
-)
+
+def build_confidence_note(grade: str, result: pd.DataFrame) -> str:
+    """Computed live from this grade's actual Phase B metrics and the
+    charge-mix bounds tier(s) that fired for this specific recommendation —
+    replaces the old static, hand-typed LOW_CONFIDENCE_NOTE."""
+    metrics_path = Config.MODELS_DIR / "phase_b_metrics.csv"
+    tiers = sorted(result["bounds_tier"].unique().tolist()) if "bounds_tier" in result.columns else ["unknown"]
+    tier_part = f"Charge-mix bounds source: {', '.join(tiers)}."
+
+    if not metrics_path.exists():
+        return (f"No Phase B models have been trained yet ({metrics_path.name} not found) — "
+                f"predicted_energy_kwh/duration/yield fields are not populated. {tier_part}")
+
+    try:
+        metrics = pd.read_csv(metrics_path)
+    except pd.errors.EmptyDataError:
+        metrics = pd.DataFrame()
+    if "is_best" not in metrics.columns:
+        return f"No Phase B metrics available yet (empty metrics file). {tier_part}"
+    best = metrics[metrics["is_best"] == True]
+    grade_rows = best[best["subset"] == f"Grade_{grade}"]
+    if grade_rows.empty:
+        grade_rows = best[best["subset"] == "Global (All Grades)"]
+        scope = "global model (no grade-specific model — insufficient grade-level data)"
+    else:
+        scope = f"grade-specific model (Grade_{grade})"
+
+    if grade_rows.empty:
+        model_part = "No Phase B metrics available for this grade or the global model."
+    else:
+        r2_summary = ", ".join(f"{row.target}: R²={row.r2:.2f}" for row in grade_rows.itertuples())
+        model_part = f"Model confidence ({scope}): {r2_summary}."
+
+    return f"{model_part} {tier_part}"
 
 
 def create_recommendation(grade: str, target_mass_kg: float, furnace: str | None = None,
@@ -93,7 +119,7 @@ def create_recommendation(grade: str, target_mass_kg: float, furnace: str | None
         "target_mass_kg": target_mass_kg,
         "status": "Draft",
         "model_version": model_version,
-        "predicted_confidence_note": LOW_CONFIDENCE_NOTE,
+        "predicted_confidence_note": build_confidence_note(grade, result),
         "estimated_scrap_cost": result.attrs["total_cost"],
         "estimated_total_cost": result.attrs["total_cost"],
         "recommended_charge_items": items,
@@ -154,11 +180,12 @@ def close_feedback_loop(recommendation_name: str, pouring_name: str) -> dict:
 
 if __name__ == "__main__":
     import argparse
+    Config.validate()
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p1 = sub.add_parser("create")
-    p1.add_argument("--grade", default="FG-200")
+    p1.add_argument("--grade", required=True)
     p1.add_argument("--mass", type=float, default=540.0)
     p1.add_argument("--energy", type=float, default=None)
     p1.add_argument("--duration", type=float, default=None)

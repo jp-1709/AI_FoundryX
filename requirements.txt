@@ -3,3 +3,16 @@ pyarrow>=14.0
 requests>=2.31
 urllib3>=2.0
 python-dotenv>=1.0
+scipy>=1.11
+scikit-learn>=1.3
+xgboost>=2.0
+lightgbm>=4.0
+joblib>=1.3
+shap>=0.44
+matplotlib>=3.8
+seaborn>=0.13
+
+# Optional — only needed to run phase_c_synthetic.py (standalone diagnostic
+# script, not wired into the main data_extractor -> phase_b -> phase_c -> phase_d
+# pipeline). Not installed by default; see docs/README.md.
+# sdv>=1.9

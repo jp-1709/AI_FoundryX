@@ -21,20 +21,14 @@ Post-processing step for Phase A dataset:
 from __future__ import annotations
 
 import logging
-import os
-import sys
 from pathlib import Path
-
-try:
-    from dotenv import load_dotenv
-    load_dotenv(dotenv_path=Path(__file__).parent / ".env", override=False)
-except ImportError:
-    pass
 
 import pandas as pd
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+
+from config import Config
 
 # ---------------------------------------------------------------------------
 logging.basicConfig(
@@ -44,13 +38,14 @@ logging.basicConfig(
 )
 log = logging.getLogger(__name__)
 
-FRAPPE_URL  = os.environ.get("FRAPPE_URL",  "http://10.10.30.69:8003").rstrip("/")
-API_KEY     = os.environ.get("FRAPPE_API_KEY",    "")
-API_SECRET  = os.environ.get("FRAPPE_API_SECRET", "")
+FRAPPE_URL  = Config.FRAPPE_URL
+API_KEY     = Config.API_KEY
+API_SECRET  = Config.API_SECRET
 
-OUTPUT_DIR  = Path(__file__).parent / "output"
+OUTPUT_DIR  = Config.OUTPUT_DIR
+# Grade-mapping CSV export — not auto-named (ERPNext report exports carry a
+# date-range suffix), so point this at whatever your own export is named.
 CSV_FILE    = Path(__file__).parent / "Foundry Pouring Summary__2025-04-01_2026-08-20______.csv"
-PARQUET_IN  = sorted(OUTPUT_DIR.glob("steel_foundry_dataset_*.parquet"))[-1]
 
 
 # ---------------------------------------------------------------------------
@@ -197,9 +192,8 @@ def build_spec_wide(grade_specs: dict[str, dict[str, dict]]) -> pd.DataFrame:
 # Main
 # ---------------------------------------------------------------------------
 def main() -> None:
-    if not API_KEY or not API_SECRET:
-        log.error("FRAPPE_API_KEY / FRAPPE_API_SECRET not set.")
-        sys.exit(1)
+    Config.validate()
+    PARQUET_IN = Config.latest_parquet()
 
     log.info("Reading master parquet: %s", PARQUET_IN)
     master = pd.read_parquet(PARQUET_IN)

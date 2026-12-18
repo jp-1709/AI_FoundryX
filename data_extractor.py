@@ -6,18 +6,10 @@ Fetches all historical production data from ERPNext/Frappe via REST API,
 runs a data-cleaning pipeline, engineers ML features, and outputs a
 Parquet file ready for model training.
 
-Environment variables required:
-    FRAPPE_URL        e.g. http://10.10.30.69:8003
-    FRAPPE_API_KEY    API key from Frappe user settings
-    FRAPPE_API_SECRET API secret from Frappe user settings
-
-Optional:
-    FRAPPE_FROM_DATE     e.g. 2025-04-01  (defaults to 2025-04-01)
-    FRAPPE_TO_DATE       e.g. 2025-08-21  (defaults to 2025-08-21)
-    FRAPPE_COMPANY       Company name for report filters
-                         (defaults to JAYSHIL FOUNDRY PRIVATE LIMITED)
-    FURNACE_CAPACITY_KG  override max furnace capacity check (default 1500)
-    OUTPUT_DIR           directory for output files (default: ./output)
+Configuration is centralized in config.py (shared across all phase scripts) —
+see docs/README.md for the full list of .env variables. There are no
+hardcoded site-specific defaults; Config.validate() fails loud if required
+values are missing.
 """
 
 from __future__ import annotations
@@ -28,12 +20,6 @@ import os
 import sys
 import time
 
-# Load .env file if present (python-dotenv is optional — fail silently without it)
-try:
-    from dotenv import load_dotenv
-    load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), ".env"), override=False)
-except ImportError:
-    pass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
@@ -44,6 +30,8 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from config import Config, compute_ceq
+
 # ---------------------------------------------------------------------------
 # Logging
 # ---------------------------------------------------------------------------
@@ -53,45 +41,6 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 log = logging.getLogger(__name__)
-
-
-# ---------------------------------------------------------------------------
-# Configuration — loaded from environment variables
-# ---------------------------------------------------------------------------
-class Config:
-    """Central config sourced entirely from environment variables."""
-
-    FRAPPE_URL: str = os.environ.get("FRAPPE_URL", "http://10.10.30.69:8003").rstrip("/")
-    API_KEY: str = os.environ.get("FRAPPE_API_KEY", "")
-    API_SECRET: str = os.environ.get("FRAPPE_API_SECRET", "")
-
-    # Date window — scoped to the active production period
-    FROM_DATE: str = os.environ.get("FRAPPE_FROM_DATE", "2025-04-01")
-    TO_DATE: str = os.environ.get("FRAPPE_TO_DATE", "2026-08-21")
-
-    # Company used as report filter (Frappe multi-company)
-    COMPANY: str = os.environ.get("FRAPPE_COMPANY", "JAYSHIL FOUNDRY PRIVATE LIMITED")
-
-    # Data-quality thresholds
-    FURNACE_CAPACITY_KG: float = float(os.environ.get("FURNACE_CAPACITY_KG", 1500))
-    NORMAL_LOSS_NEGATIVE_THRESHOLD: float = -0.05  # −5 %
-
-    # Pagination
-    PAGE_SIZE: int = 500
-
-    # Output
-    OUTPUT_DIR: Path = Path(os.environ.get("OUTPUT_DIR", Path(__file__).parent / "output"))
-
-    @classmethod
-    def validate(cls) -> None:
-        missing = [v for v in ("API_KEY", "API_SECRET") if not getattr(cls, v)]
-        if missing:
-            log.error(
-                "Missing required env vars: %s",
-                ", ".join(f"FRAPPE_{m}" for m in missing),
-            )
-            sys.exit(1)
-        cls.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # ---------------------------------------------------------------------------
@@ -1111,8 +1060,8 @@ def engineer_weighted_chemistry(
     # the known-chemistry fraction of the charge, not the full melt).
     if {"wtd_avg_carbon", "wtd_avg_silicon"}.issubset(chem_feat_df.columns):
         p = chem_feat_df["wtd_avg_phosphorus"] if "wtd_avg_phosphorus" in chem_feat_df.columns else 0.0
-        chem_feat_df["wtd_avg_CEQ"] = (
-            chem_feat_df["wtd_avg_carbon"] + (chem_feat_df["wtd_avg_silicon"] + p) / 3
+        chem_feat_df["wtd_avg_CEQ"] = compute_ceq(
+            chem_feat_df["wtd_avg_carbon"], chem_feat_df["wtd_avg_silicon"], p
         )
 
     log.info(
